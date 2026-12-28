@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "backcast"
+dynamic = ["version"]
+description = "Find out which forecasting model works best on your own time series"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+backcast = "backcast.__main__:main"
+
+[tool.setuptools]
+packages = ["backcast"]
+
+[tool.setuptools.dynamic]
+version = { attr = "backcast.__version__" }
