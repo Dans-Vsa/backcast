@@ -26,9 +26,10 @@ class ModelTests(unittest.TestCase):
     def test_moving_average_without_a_season_uses_three_points(self):
         self.assertEqual(MODELS["moving-average"]([100, 1, 2, 3], 1, 1), [2])
 
-    def test_seasonal_model_is_left_out_without_a_season(self):
-        self.assertNotIn("seasonal-naive", available(1))
-        self.assertIn("seasonal-naive", available(7))
+    def test_models_that_do_not_fit_the_data_are_left_out(self):
+        self.assertEqual(MODELS.keys() - available(1, 100), {"seasonal-naive", "holt-winters"})
+        self.assertEqual(MODELS.keys() - available(7, 13), {"holt-winters"})
+        self.assertEqual(available(7, 14), MODELS)
 
 
 if __name__ == "__main__":

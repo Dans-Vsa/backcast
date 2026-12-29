@@ -22,7 +22,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("orders: 240 points, daily, 2025-01-01 to 2025-08-28", out)
         self.assertIn("season 7, horizon 7, folds 5", out)
-        self.assertIn("best: seasonal-naive", out)
+        self.assertIn("best: holt-winters", out)
 
     def test_options_override_the_defaults(self):
         code, out, _ = run("compare", EXAMPLES / "monthly_power.csv", "--horizon", 6, "--folds", 3, "--season", 1)

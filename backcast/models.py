@@ -4,6 +4,8 @@ Each model takes the past values, how many steps to predict and the season lengt
 the predictions. A model may only look at `history`, which is what keeps the backtest honest.
 """
 
+from .smoothing import predict
+
 
 def naive(history, horizon, season):
     """Repeat the last value."""
@@ -33,15 +35,38 @@ def drift(history, horizon, season):
     return [history[-1] + slope * step for step in range(1, horizon + 1)]
 
 
+def exp_smoothing(history, horizon, season):
+    """Predict a weighted average that favours recent points."""
+    return predict(history, horizon)
+
+
+def holt(history, horizon, season):
+    """Follow a level and a trend that adapt over time."""
+    return predict(history, horizon, trended=True)
+
+
+def holt_winters(history, horizon, season):
+    """Follow a level, a trend and a seasonal pattern that adapt over time."""
+    return predict(history, horizon, season, trended=True)
+
+
 MODELS = {
     "naive": naive,
     "seasonal-naive": seasonal_naive,
     "mean": mean,
     "moving-average": moving_average,
     "drift": drift,
+    "exp-smoothing": exp_smoothing,
+    "holt": holt,
+    "holt-winters": holt_winters,
 }
 
 
-def available(season):
-    """Models worth comparing; without a season, seasonal-naive is just naive."""
-    return {name: model for name, model in MODELS.items() if season > 1 or name != "seasonal-naive"}
+def available(season, points):
+    """Models that make sense for this season and this many training points."""
+    unusable = set()
+    if season == 1:
+        unusable |= {"seasonal-naive", "holt-winters"}  # the same as naive and holt
+    elif points < 2 * season:
+        unusable.add("holt-winters")
+    return {name: model for name, model in MODELS.items() if name not in unusable}

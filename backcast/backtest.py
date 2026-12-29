@@ -46,7 +46,7 @@ def compare(values, horizon, season, folds=None):
     scale = _seasonal_naive_error(windows[0][0], season)
 
     scores = []
-    for name, model in available(season).items():
+    for name, model in available(season, len(windows[0][0])).items():
         errors = [
             predicted - actual
             for training, actuals in windows
