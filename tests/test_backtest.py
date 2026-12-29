@@ -1,6 +1,6 @@
 import unittest
 
-from backcast.backtest import compare, split
+from backcast.backtest import compare, margin, split
 from backcast.series import DataError
 
 
@@ -40,6 +40,16 @@ class BacktestTests(unittest.TestCase):
         with self.assertRaisesRegex(DataError, "3 fold.* need 29 points, found 22"):
             compare(list(range(22)), horizon=7, season=7, folds=3)
         self.assertEqual(compare(list(range(15)), horizon=7, season=7)[0], 1)
+
+    def test_margin_is_a_quantile_of_the_error_sizes(self):
+        errors = [-1, 2, -3, 4, -5, 6, -7, 8, -9]
+        self.assertEqual(margin(errors, 50), 5)
+        self.assertEqual(margin(errors, 90), 9)
+
+    def test_margin_needs_enough_errors(self):
+        self.assertEqual(margin([1] * 19, 95), 1)
+        with self.assertRaisesRegex(DataError, "95% interval needs 19 backtest errors.*found 18"):
+            margin([1] * 18, 95)
 
 
 if __name__ == "__main__":

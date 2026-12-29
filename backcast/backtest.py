@@ -15,6 +15,7 @@ class Score:
     mae: float
     rmse: float
     mase: float | None  # None when the training data never changes, so there is nothing to scale by
+    errors: list[float]  # predicted minus actual, over every step of every fold
 
 
 def split(values, horizon, folds):
@@ -54,7 +55,7 @@ def compare(values, horizon, season, folds=None):
         ]
         mae = sum(map(abs, errors)) / len(errors)
         rmse = math.sqrt(sum(error * error for error in errors) / len(errors))
-        scores.append(Score(name, mae, rmse, mae / scale if scale else None))
+        scores.append(Score(name, mae, rmse, mae / scale if scale else None, errors))
     return len(windows), sorted(scores, key=lambda score: score.mae)
 
 
@@ -62,3 +63,19 @@ def _seasonal_naive_error(training, season):
     """Mean one-season-back error inside the first training window, the usual MASE scale."""
     pairs = list(zip(training, training[season:]))
     return sum(abs(after - before) for before, after in pairs) / len(pairs)
+
+
+def margin(errors, level):
+    """Distance either side of a forecast that covers `level` percent of errors like these.
+
+    shortcut: one margin for every step, so far steps look too certain and near steps too
+    uncertain; use a margin per step when there are enough folds to estimate each one.
+    """
+    rank = math.ceil((len(errors) + 1) * level / 100)
+    if rank > len(errors):
+        needed = math.ceil(level / (100 - level))
+        raise DataError(
+            f"a {level}% interval needs {needed} backtest errors (horizon x folds), found {len(errors)}; "
+            "try a larger --horizon or --folds, or a lower --level"
+        )
+    return sorted(map(abs, errors))[rank - 1]
