@@ -3,7 +3,7 @@ import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from backcast.series import DataError, load, spacing
+from backcast.series import DataError, future, load, spacing
 
 
 def days(*numbers):
@@ -42,6 +42,27 @@ class SpacingTests(unittest.TestCase):
     def test_duplicate_date(self):
         with self.assertRaisesRegex(DataError, "2024-01-02 appears more than once"):
             spacing(days(1, 2, 2, 3))
+
+
+class FutureTests(unittest.TestCase):
+    def assertFuture(self, dates, *expected):
+        self.assertEqual(future(dates, len(expected)), list(expected))
+
+    def test_fixed_steps(self):
+        self.assertFuture(days(29, 30, 31), datetime(2024, 2, 1), datetime(2024, 2, 2))
+        self.assertFuture([datetime(2024, 1, 1, h) for h in (21, 22, 23)], datetime(2024, 1, 2, 0))
+
+    def test_months_cross_the_year(self):
+        self.assertFuture([datetime(2024, m, 1) for m in (10, 11, 12)], datetime(2025, 1, 1), datetime(2025, 2, 1))
+        self.assertFuture([datetime(2024, m, 15) for m in (3, 6, 9)], datetime(2024, 12, 15), datetime(2025, 3, 15))
+        self.assertFuture([datetime(y, 7, 1) for y in (2022, 2023, 2024)], datetime(2025, 7, 1))
+
+    def test_month_ends_stay_month_ends(self):
+        ends = [datetime(2023, 11, 30), datetime(2023, 12, 31), datetime(2024, 1, 31)]
+        self.assertFuture(ends, datetime(2024, 2, 29), datetime(2024, 3, 31), datetime(2024, 4, 30))
+
+    def test_a_day_missing_from_a_short_month_is_moved_back(self):
+        self.assertFuture([datetime(2024, m, 30) for m in (10, 11, 12)], datetime(2025, 1, 30), datetime(2025, 2, 28))
 
 
 class LoadTests(unittest.TestCase):

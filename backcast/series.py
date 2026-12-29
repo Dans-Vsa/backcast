@@ -120,12 +120,32 @@ def spacing(dates):
     return names.get(step, (f"every {label}", 1))
 
 
+def future(dates, count):
+    """Return the next `count` dates after evenly spaced ones."""
+    before, last = dates[-2:]
+    if not _calendar_months(dates):
+        return [last + (last - before) * n for n in range(1, count + 1)]
+
+    step = (last.year - before.year) * 12 + last.month - before.month
+    upcoming = []
+    for n in range(1, count + 1):
+        years, month = divmod(last.month - 1 + step * n, 12)
+        year, month = last.year + years, month + 1
+        month_end = monthrange(year, month)[1]
+        day = month_end if _month_ends(dates) else min(last.day, month_end)
+        upcoming.append(last.replace(year=year, month=month, day=day))
+    return upcoming
+
+
+def _month_ends(dates):
+    return all(date.day == monthrange(date.year, date.month)[1] for date in dates)
+
+
 def _calendar_months(dates):
     """True when every date is the same day of its month, or every date ends its month."""
     same_day = len({(date.day, date.time()) for date in dates}) == 1
-    month_ends = all(date.day == monthrange(date.year, date.month)[1] for date in dates)
     months = {(date.year, date.month) for date in dates}
-    return (same_day or month_ends) and len(months) == len(dates)
+    return (same_day or _month_ends(dates)) and len(months) == len(dates)
 
 
 def _show(date):
