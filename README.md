@@ -12,8 +12,8 @@ the past. You get a ranked table, so you know which model to trust before you fo
 - [x] Clear errors for gaps, duplicate dates and bad values, with the line or date to fix
 - [x] Five baseline models: naive, seasonal naive, mean, moving average, drift
 - [x] Rolling-origin backtest with MAE, RMSE and MASE
-- [ ] Exponential smoothing models (Holt-Winters)
-- [ ] `forecast` command: write predictions with intervals to CSV
+- [x] Exponential smoothing: simple, Holt (trend) and Holt-Winters (trend and season), with fitted weights
+- [x] `forecast` command: write predictions with intervals to CSV
 - [ ] HTML report with charts
 - [ ] CI and the 1.0.0 release
 
@@ -34,6 +34,8 @@ On Linux or macOS use `.venv/bin/` instead of `.\.venv\Scripts\`.
 
 ## Usage
 
+### Compare the models
+
 ```powershell
 .\.venv\Scripts\backcast.exe compare examples\daily_orders.csv
 ```
@@ -43,14 +45,44 @@ orders: 240 points, daily, 2025-01-01 to 2025-08-28
 season 7, horizon 7, folds 5
 
 model                    MAE        RMSE    MASE
+holt-winters           5.701       6.952    0.85
 seasonal-naive         6.914       8.806    1.03
+holt                   13.25       16.63    1.97
+exp-smoothing          13.51       16.75    2.00
 moving-average         13.67       16.53    2.03
 mean                   15.09       20.33    2.24
 naive                  15.43       19.75    2.29
 drift                   15.5       19.72    2.30
 
-best: seasonal-naive - Repeat the last full season.
+best: holt-winters - Follow a level, a trend and a seasonal pattern that adapt over time.
 ```
+
+### Forecast the next dates
+
+```powershell
+.\.venv\Scripts\backcast.exe forecast examples\daily_orders.csv --output forecast.csv
+```
+
+This runs the same backtest, takes the winner and writes one row per future date. An existing output
+file is replaced, but the input file never is:
+
+```text
+date,forecast,low,high
+2025-08-29,162.0897725,154.0647166,170.1148283
+2025-08-30,178.739557,170.7145011,186.7646128
+...
+```
+
+Without `--output` the CSV is printed. In Windows PowerShell prefer `--output` over `>`, which writes
+UTF-16. Dates given as `2024-03` come back as the first day of the month.
+
+| `forecast` option | Meaning | Default |
+| --- | --- | --- |
+| `--model NAME` | Model to use | the backtest winner |
+| `--level PERCENT` | How much of the time the interval should hold | 80 |
+| `-o`, `--output FILE` | CSV file to write | print it |
+
+### Options for both commands
 
 | Option | Meaning | Default |
 | --- | --- | --- |
@@ -81,6 +113,17 @@ model sees only the points before it. Errors from all windows are pooled.
   the first training window. Use it to compare series with different units. It shows `n/a` when that
   error is zero.
 
+## How the models and intervals work
+
+- The three smoothing models choose their weights by minimising the one-step-ahead error inside the data
+  they are given, separately for every fold. Trend and season are additive.
+- `holt-winters` needs two full seasons before the first fold. `compare` says so when it is skipped.
+- `low` and `high` come from the sizes of the chosen model's own backtest errors, not from a formula that
+  assumes a normal distribution. The margin is the same for every step, so it tends to be too wide for
+  the first steps and too narrow for the last ones.
+- High levels need more errors: 95% needs at least 19, which is horizon times folds.
+- Nothing stops a forecast or its lower bound from going below zero, even for counts.
+
 A good score in the past is evidence, not a promise: no model here knows about holidays, promotions or
 other outside events.
 
@@ -99,9 +142,10 @@ python -m unittest
 
 ```text
 backcast/
-  series.py      CSV loading, date spacing, input errors
+  series.py      CSV loading, date spacing, future dates, input errors
   models.py      forecasting models
-  backtest.py    rolling-origin folds and scores
+  smoothing.py   exponential smoothing and its weight search
+  backtest.py    rolling-origin folds, scores and interval margins
   __main__.py    command line interface
 examples/        made-up data and the script that writes it
 tests/           unit tests
