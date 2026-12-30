@@ -3,7 +3,7 @@ import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from backcast.series import DataError, future, load, spacing
+from backcast.series import DataError, future, labels, load, spacing
 
 
 def days(*numbers):
@@ -51,6 +51,11 @@ class FutureTests(unittest.TestCase):
     def test_fixed_steps(self):
         self.assertFuture(days(29, 30, 31), datetime(2024, 2, 1), datetime(2024, 2, 2))
         self.assertFuture([datetime(2024, 1, 1, h) for h in (21, 22, 23)], datetime(2024, 1, 2, 0))
+
+    def test_labels_show_the_time_only_when_needed(self):
+        midnight, noon = datetime(2024, 1, 1), datetime(2024, 1, 1, 12)
+        self.assertEqual(labels([midnight]), ["2024-01-01"])
+        self.assertEqual(labels([midnight, noon]), ["2024-01-01 00:00:00", "2024-01-01 12:00:00"])
 
     def test_months_cross_the_year(self):
         self.assertFuture([datetime(2024, m, 1) for m in (10, 11, 12)], datetime(2025, 1, 1), datetime(2025, 2, 1))

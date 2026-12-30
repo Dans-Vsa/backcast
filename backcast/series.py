@@ -4,7 +4,7 @@ import csv
 import math
 from calendar import monthrange
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 
 
 class DataError(Exception):
@@ -135,6 +135,12 @@ def future(dates, count):
         day = month_end if _month_ends(dates) else min(last.day, month_end)
         upcoming.append(last.replace(year=year, month=month, day=day))
     return upcoming
+
+
+def labels(dates):
+    """Dates as text, without the time of day when it is midnight for all of them."""
+    midnight = all(date.time() == time() and date.tzinfo is None for date in dates)
+    return [str(date.date()) if midnight else date.isoformat(sep=" ") for date in dates]
 
 
 def _month_ends(dates):
