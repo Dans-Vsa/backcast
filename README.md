@@ -14,7 +14,7 @@ the past. You get a ranked table, so you know which model to trust before you fo
 - [x] Rolling-origin backtest with MAE, RMSE and MASE
 - [x] Exponential smoothing: simple, Holt (trend) and Holt-Winters (trend and season), with fitted weights
 - [x] `forecast` command: write predictions with intervals to CSV
-- [ ] HTML report with charts
+- [x] `report` command: one HTML page with a chart, the ranking and the error of every test round
 - [ ] CI and the 1.0.0 release
 
 ## Tech stack
@@ -76,13 +76,32 @@ date,forecast,low,high
 Without `--output` the CSV is printed. In Windows PowerShell prefer `--output` over `>`, which writes
 UTF-16. Dates given as `2024-03` come back as the first day of the month.
 
-| `forecast` option | Meaning | Default |
+### Write a report
+
+```powershell
+.\.venv\Scripts\backcast.exe report examples\daily_orders.csv --output report.html
+```
+
+![Report for the daily orders example](docs/report.png)
+
+The page shows the forecast next to what the same model would have predicted in each test round, so you
+can see its misses and not only read the average. Below that are the model ranking, the error of every
+model in every round, and the forecast values. Hover over the chart, or focus it and use the arrow keys,
+to read single points.
+
+It is one file that loads nothing from the internet, so you can email it or open it offline. A long
+history is cut to its most recent part in the chart, and the page says so. An existing output file is
+replaced, but the input file never is.
+
+### Options for `forecast` and `report`
+
+| Option | Meaning | Default |
 | --- | --- | --- |
 | `--model NAME` | Model to use | the backtest winner |
 | `--level PERCENT` | How much of the time the interval should hold | 80 |
-| `-o`, `--output FILE` | CSV file to write | print it |
+| `-o`, `--output FILE` | File to write | `forecast` prints the CSV, `report` needs a name |
 
-### Options for both commands
+### Options for every command
 
 | Option | Meaning | Default |
 | --- | --- | --- |
@@ -146,7 +165,9 @@ backcast/
   models.py      forecasting models
   smoothing.py   exponential smoothing and its weight search
   backtest.py    rolling-origin folds, scores and interval margins
+  report.py      the HTML page: chart, tables, styles and script
   __main__.py    command line interface
+docs/            image for this README
 examples/        made-up data and the script that writes it
 tests/           unit tests
 ```
