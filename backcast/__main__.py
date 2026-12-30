@@ -2,14 +2,14 @@
 
 import argparse
 import csv
+import io
 import os
 import sys
-from datetime import time
 
 from . import __version__
-from .backtest import compare, margin
+from .backtest import Forecast, compare, margin
 from .models import MODELS
-from .series import DataError, future, load
+from .series import DataError, future, labels, load
 
 
 def positive(text):
@@ -52,10 +52,13 @@ def build_parser():
     command = commands.add_parser("compare", parents=[data], help="backtest every model and rank them")
     command.set_defaults(run=run_compare)
 
-    command = commands.add_parser("forecast", parents=[data], help="predict the next dates and write them as CSV")
-    command.add_argument("--model", choices=MODELS, help="model to use (default: the backtest winner)")
-    command.add_argument("--level", type=percentage, default=80, metavar="PERCENT",
-                         help="how much of the time the interval should hold (default: 80)")
+    model = argparse.ArgumentParser(add_help=False)
+    model.add_argument("--model", choices=MODELS, help="model to use (default: the backtest winner)")
+    model.add_argument("--level", type=percentage, default=80, metavar="PERCENT",
+                       help="how much of the time the interval should hold (default: 80)")
+
+    command = commands.add_parser("forecast", parents=[data, model],
+                                  help="predict the next dates and write them as CSV")
     command.add_argument("-o", "--output", metavar="FILE", help="CSV file to write (default: print it)")
     command.set_defaults(run=run_forecast)
     return parser
@@ -84,35 +87,43 @@ def run_compare(args):
         print("skipped: holt-winters, it needs two seasons of data before the first fold (try fewer --folds)")
 
 
-def run_forecast(args):
-    series, season, horizon, folds, scores = backtest(args)
+def predict(args, series, season, horizon, scores):
     chosen = next((score for score in scores if args.model in (None, score.model)), None)
     if chosen is None:
         raise DataError(f"{args.model} cannot be used with a season of {season} and this much data")
-    spread = margin(chosen.errors, args.level)
-    predictions = MODELS[chosen.model](series.values, horizon, season)
+    return Forecast(
+        score=chosen,
+        level=args.level,
+        margin=margin(chosen.errors, args.level),
+        dates=future(series.dates, horizon),
+        values=MODELS[chosen.model](series.values, horizon, season),
+    )
 
-    upcoming = future(series.dates, horizon)
-    midnight = all(date.time() == time() and date.tzinfo is None for date in upcoming)
+
+def run_forecast(args):
+    series, season, horizon, _, scores = backtest(args)
+    result = predict(args, series, season, horizon, scores)
+    spread = result.margin
     rows = [("date", "forecast", "low", "high")]
-    for date, value in zip(upcoming, predictions, strict=True):
-        shown = date.date() if midnight else date.isoformat(sep=" ")
-        rows.append((shown, *(f"{number:.10g}" for number in (value, value - spread, value + spread))))
-    write_csv(rows, args.output, args.file)
+    for date, value in zip(labels(result.dates), result.values, strict=True):
+        rows.append((date, *(f"{number:.10g}" for number in (value, value - spread, value + spread))))
+    text = io.StringIO()
+    csv.writer(text, lineterminator="\n").writerows(rows)
+    if args.output is None:
+        sys.stdout.write(text.getvalue())
+    else:
+        write(text.getvalue(), args.output, args.file)
 
-    print(f"{chosen.model}, {horizon} steps, {args.level}% interval of +/- {spread:.4g} "
-          f"from {len(chosen.errors)} backtest errors", file=sys.stderr)
+    print(f"{result.score.model}, {horizon} steps, {args.level}% interval of +/- {spread:.4g} "
+          f"from {len(result.score.errors)} backtest errors", file=sys.stderr)
 
 
-def write_csv(rows, output, source):
-    if output is None:
-        csv.writer(sys.stdout, lineterminator="\n").writerows(rows)
-        return
+def write(text, output, source):
     try:
         if os.path.exists(output) and os.path.samefile(output, source):
             raise DataError("--output is the input file; choose another name")
         with open(output, "w", newline="", encoding="utf-8") as file:
-            csv.writer(file, lineterminator="\n").writerows(rows)
+            file.write(text)
     except OSError as error:
         raise DataError(f"cannot write {output}: {error.strerror}") from error
 
