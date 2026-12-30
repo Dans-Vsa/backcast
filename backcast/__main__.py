@@ -9,6 +9,7 @@ import sys
 from . import __version__
 from .backtest import Forecast, compare, margin
 from .models import MODELS
+from .report import render
 from .series import DataError, future, labels, load
 
 
@@ -61,6 +62,11 @@ def build_parser():
                                   help="predict the next dates and write them as CSV")
     command.add_argument("-o", "--output", metavar="FILE", help="CSV file to write (default: print it)")
     command.set_defaults(run=run_forecast)
+
+    command = commands.add_parser("report", parents=[data, model],
+                                  help="write the forecast, ranking and errors as an HTML page")
+    command.add_argument("-o", "--output", metavar="FILE", required=True, help="HTML file to write")
+    command.set_defaults(run=run_report)
     return parser
 
 
@@ -116,6 +122,13 @@ def run_forecast(args):
 
     print(f"{result.score.model}, {horizon} steps, {args.level}% interval of +/- {spread:.4g} "
           f"from {len(result.score.errors)} backtest errors", file=sys.stderr)
+
+
+def run_report(args):
+    series, season, horizon, folds, scores = backtest(args)
+    result = predict(args, series, season, horizon, scores)
+    write(render(series, season, horizon, folds, scores, result), args.output, args.file)
+    print(f"{result.score.model}, {horizon} steps: wrote {args.output}")
 
 
 def write(text, output, source):

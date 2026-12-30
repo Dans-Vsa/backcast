@@ -87,6 +87,18 @@ class CliTests(unittest.TestCase):
                 self.assertEqual((code, out), (1, ""))
                 self.assertIn(message, err)
 
+    def test_report_writes_a_page_but_never_over_its_input(self):
+        daily = EXAMPLES / "daily_orders.csv"
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder) / "out.html"
+            code, out, _ = run("report", daily, "--model", "drift", "-o", output)
+            self.assertEqual((code, out), (0, f"drift, 7 steps: wrote {output}\n"))
+            self.assertIn("drift ranked 8 of 8", output.read_text(encoding="utf-8"))
+        before = daily.read_bytes()
+        code, _, err = run("report", daily, "-o", daily)
+        self.assertEqual((code, daily.read_bytes()), (1, before))
+        self.assertIn("is the input file", err)
+
     def test_compare_says_when_holt_winters_is_skipped(self):
         monthly = EXAMPLES / "monthly_power.csv"
         self.assertNotIn("skipped", run("compare", monthly)[1])
