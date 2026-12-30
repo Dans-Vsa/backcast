@@ -1,6 +1,6 @@
 import unittest
 
-from backcast.backtest import compare, margin, split
+from backcast.backtest import Score, compare, fold_errors, margin, split
 from backcast.series import DataError
 
 
@@ -40,6 +40,10 @@ class BacktestTests(unittest.TestCase):
         with self.assertRaisesRegex(DataError, "3 fold.* need 29 points, found 22"):
             compare(list(range(22)), horizon=7, season=7, folds=3)
         self.assertEqual(compare(list(range(15)), horizon=7, season=7)[0], 1)
+
+    def test_fold_errors_are_averaged_per_fold(self):
+        score = Score("naive", 0, 0, None, [1.0, -3.0, 0.0, 5.0])
+        self.assertEqual(fold_errors(score, 2), [2.0, 2.5])
 
     def test_margin_is_a_quantile_of_the_error_sizes(self):
         errors = [-1, 2, -3, 4, -5, 6, -7, 8, -9]

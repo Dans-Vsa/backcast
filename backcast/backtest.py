@@ -2,6 +2,7 @@
 
 import math
 from dataclasses import dataclass
+from datetime import datetime
 
 from .models import available
 from .series import DataError
@@ -16,6 +17,15 @@ class Score:
     rmse: float
     mase: float | None  # None when the training data never changes, so there is nothing to scale by
     errors: list[float]  # predicted minus actual, over every step of every fold
+
+
+@dataclass(frozen=True)
+class Forecast:
+    score: Score  # how the model did in the backtest
+    level: int  # percent of the time the interval should hold
+    margin: float  # distance from a value to either end of its interval
+    dates: list[datetime]
+    values: list[float]
 
 
 def split(values, horizon, folds):
@@ -57,6 +67,12 @@ def compare(values, horizon, season, folds=None):
         rmse = math.sqrt(sum(error * error for error in errors) / len(errors))
         scores.append(Score(name, mae, rmse, mae / scale if scale else None, errors))
     return len(windows), sorted(scores, key=lambda score: score.mae)
+
+
+def fold_errors(score, horizon):
+    """Mean absolute error of each fold, oldest first."""
+    folds = [score.errors[at:at + horizon] for at in range(0, len(score.errors), horizon)]
+    return [sum(map(abs, errors)) / horizon for errors in folds]
 
 
 def _seasonal_naive_error(training, season):
