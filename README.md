@@ -1,5 +1,7 @@
 # backcast
 
+[![CI](https://github.com/Dans-Vsa/backcast/actions/workflows/ci.yml/badge.svg)](https://github.com/Dans-Vsa/backcast/actions/workflows/ci.yml)
+
 Find out which forecasting model works best on your own time series.
 
 Give backcast a CSV file with dates and numbers. It hides the end of the series, asks several
@@ -15,7 +17,7 @@ the past. You get a ranked table, so you know which model to trust before you fo
 - [x] Exponential smoothing: simple, Holt (trend) and Holt-Winters (trend and season), with fitted weights
 - [x] `forecast` command: write predictions with intervals to CSV
 - [x] `report` command: one HTML page with a chart, the ranking and the error of every test round
-- [ ] CI and the 1.0.0 release
+- [x] Tests on Linux and Windows for every push
 
 ## Tech stack
 
@@ -156,6 +158,9 @@ seed.
 ```powershell
 python -m unittest
 ```
+
+CI runs them on Linux and Windows with Python 3.11 and 3.14, then installs the package and runs all three
+commands on the example data. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Project structure
 
