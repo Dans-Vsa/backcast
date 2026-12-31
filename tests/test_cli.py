@@ -1,6 +1,9 @@
 import contextlib
 import csv
 import io
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -43,6 +46,17 @@ class CliTests(unittest.TestCase):
             code, out, _ = run("compare", path, "--delimiter", "tab")
         self.assertEqual(code, 0)
         self.assertIn("v: 10 points, yearly", out)
+
+    def test_column_name_the_output_cannot_encode(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "data.csv"
+            path.write_text("d,\u58f2\u4e0a\n" + "".join(f"{2000 + n}-01,{n}\n" for n in range(10)), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, "-m", "backcast", "compare", path], cwd=EXAMPLES.parent,
+                env=os.environ | {"PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}, capture_output=True, text=True,
+            )
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        self.assertTrue(result.stdout.startswith("\\u58f2\\u4e0a: 10 points"))
 
     def test_bad_option_values_are_rejected(self):
         for option, value in [("--horizon", "0"), ("--folds", "x"), ("--delimiter", "::"), ("--delimiter", ""),

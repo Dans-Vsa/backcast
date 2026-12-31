@@ -142,6 +142,9 @@ def write(text, output, source):
 
 
 def main(argv=None):
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        # A Windows pipe may not be able to encode a column name; escape it, as stderr does.
+        sys.stdout.reconfigure(errors="backslashreplace")
     args = build_parser().parse_args(argv)
     try:
         args.run(args)
