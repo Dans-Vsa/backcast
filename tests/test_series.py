@@ -69,6 +69,12 @@ class FutureTests(unittest.TestCase):
     def test_a_day_missing_from_a_short_month_is_moved_back(self):
         self.assertFuture([datetime(2024, m, 30) for m in (10, 11, 12)], datetime(2025, 1, 30), datetime(2025, 2, 28))
 
+    def test_dates_past_the_last_year_are_an_error(self):
+        for dates in ([datetime(9999, 12, 30), datetime(9999, 12, 31)],
+                      [datetime(9999, 11, 15), datetime(9999, 12, 15)]):
+            with self.subTest(dates), self.assertRaisesRegex(DataError, "past the year 9999"):
+                future(dates, 1)
+
 
 class LoadTests(unittest.TestCase):
     def load(self, text, encoding="utf-8", **options):

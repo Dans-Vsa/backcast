@@ -122,6 +122,13 @@ def spacing(dates):
 
 def future(dates, count):
     """Return the next `count` dates after evenly spaced ones."""
+    try:
+        return _future(dates, count)
+    except (OverflowError, ValueError):
+        raise DataError(f"{count} steps after {_show(dates[-1])} is past the year 9999") from None
+
+
+def _future(dates, count):
     before, last = dates[-2:]
     if not _calendar_months(dates):
         return [last + (last - before) * n for n in range(1, count + 1)]
